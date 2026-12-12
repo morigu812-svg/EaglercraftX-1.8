@@ -14,6 +14,41 @@
 "use strict";
 var relayId = Math.floor(Math.random() * 3);
 
+// Render at CSS resolution by default instead of multiplying GPU work on Retina
+// screens. Keep one consistent ratio for canvas sizing and pointer coordinates.
+(function() {
+  var key = "eaglercraft.renderQuality.v1";
+  var mode = "balanced";
+  try { mode = localStorage.getItem(key) || mode; } catch (_) {}
+  if (["balanced", "fast", "native"].indexOf(mode) < 0) mode = "balanced";
+  var descriptor = Object.getOwnPropertyDescriptor(window, "devicePixelRatio");
+  var nativeRatio = window.devicePixelRatio || 1;
+  function readNativeRatio() {
+    return descriptor && descriptor.get ? descriptor.get.call(window) : nativeRatio;
+  }
+  window.eaglerRenderQuality = {
+    mode: mode,
+    supported: false,
+    set: function(value) {
+      if (["balanced", "fast", "native"].indexOf(value) < 0) return;
+      mode = value;
+      this.mode = value;
+      try { localStorage.setItem(key, value); } catch (_) {}
+    }
+  };
+  try {
+    Object.defineProperty(window, "devicePixelRatio", {
+      configurable: true,
+      enumerable: descriptor ? descriptor.enumerable : true,
+      get: function() {
+        var ratio = readNativeRatio();
+        return mode === "native" ? ratio : Math.min(ratio, mode === "fast" ? 0.75 : 1);
+      }
+    });
+    window.eaglerRenderQuality.supported = true;
+  } catch (_) { /* Preserve startup on browsers with a locked pixel ratio. */ }
+})();
+
 // %%%%%%%%% launch options %%%%%%%%%%%%
 
 window.eaglercraftXOptsHints = {
@@ -134,6 +169,12 @@ window.eaglercraftXOptsHints = {
     } catch (error) { fail(error); }
   }
   function init() {
+    var quality = document.getElementById("renderQuality");
+    quality.value = window.eaglerRenderQuality.mode;
+    quality.disabled = !window.eaglerRenderQuality.supported;
+    quality.addEventListener("change", function() {
+      window.eaglerRenderQuality.set(quality.value);
+    });
     var number = document.getElementById("launchCountdownNumber");
     var progress = document.getElementById("launchCountdownProgress");
     var end = Date.now() + 5000;
@@ -170,6 +211,13 @@ window.eaglercraftXOptsHints = {
 <div style="margin:auto;text-align:center;">
 <h1>This file is from <span style="color:#AA0000;">07/07/2025</span></h1>
 <h3>Get the latest version at <a href="https://eaglercraft.com"><span style="color:#AA0000;">eaglercraft.com</span></a></h3>
+<p><label for="renderQuality">描画品質：</label>
+<select id="renderQuality" style="font:inherit;padding:8px;">
+<option value="balanced">軽量（おすすめ）</option>
+<option value="fast">さらに軽量（解像度を下げる）</option>
+<option value="native">高画質（端末の解像度）</option>
+</select></p>
+<p style="font-size:14px;">設定は次回も保持されます。重い場合は「さらに軽量」を選んでください。</p>
 <h2 id="gameWillLaunchIn">Game will launch in <span id="launchCountdownNumber">5</span>...</h2>
 <div style="border:2px solid black;width:100%;height:15px;padding:1px;margin-bottom:20vh;"><div id="launchCountdownProgress" style="background-color:#555555;width:0%;height:100%;"></div>
 <p style="margin-top:30px;"><button id="skipCountdown" autofocus>Skip Countdown</button>&emsp;<button id="bootMenu">Enter Boot Menu</button></p></div>
